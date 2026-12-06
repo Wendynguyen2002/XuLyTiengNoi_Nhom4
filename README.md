@@ -1,99 +1,123 @@
-# Speaker-independent Vowel Recognition — BT1–BT3
+# BT2 — Nhận dạng nguyên âm không phụ thuộc người nói dùng MFCC + K-means
 
-Python implementation aligned with the instructor's **Phân tích phổ và nhận dạng tiếng nói** exam specification. The three tasks share a 16 kHz audio loader and VAD. No neural network or pre-trained ASR is used.
+| | |
+|---|---|
+| **Tên học phần** | Xử lý tín hiệu số |
+| **Lớp học phần** | `<MÃ LỚP HP>` (K23KTMT) |
+| **Giảng viên** | TS. Ninh Khánh Duy |
+| **Tên đề tài** | Phân tích phổ và nhận dạng tiếng nói — Bài 2: nhận dạng nguyên âm dùng đặc trưng phổ MFCC và phân cụm K-means |
+| **Người thực hiện BT2** | Nguyễn Hữu Trọng — 102240426 — GitHub `@<github-id>` |
+| **Nhóm** | `<TÊN NHÓM>`: `<Họ tên – MSSV – GitHub ID của các thành viên>` |
 
-## Tasks
+Nhánh này chứa **toàn bộ BT2 từ đầu đến cuối**: dữ liệu, mã nguồn, kết quả.
 
-| Task | Feature | Classifier | Parameter sweep |
-|---|---|---|---|
-| BT1 | Two-sided magnitude FFT, mean of stable middle third | Five mean templates + Euclidean | FFT=512/1024/2048 |
-| BT2 | 13 MFCC, middle third | Mean template, and per-vowel K-means + Euclidean | K=1 (baseline), 2/3/4/5 |
-| BT3 | 13/26/39 MFCC including deltas | Five independent left-to-right diagonal GMM-HMMs | 3×3×3 = 27 configs |
+## 1. Cấu trúc
 
-BT3 uses **speaker-disjoint 4-fold CV** for model selection, then retrains on all training speakers and tests exactly once. In contrast, the assignment itself asks BT1/BT2 to compare accuracies on the supplied test set. Do not call the chosen BT1/BT2 score an unbiased held-out estimate.
-
-## Dataset and split warning
-
-The provided ZIP contains **140 train files from 28 speakers** and **70 test files from 14 speakers** (5 vowels per speaker), rather than the 105/105 split in the exam text. The program preserves the supplied split and verifies that speaker IDs do not overlap. Ask the instructor before changing the split.
-
-Expected layout:
-
-```text
-Dataset_vowels/
-  NguyenAmHuanLuyen-16k/<speaker_id>/{a,e,i,o,u}.wav
-  NguyenAmKiemThu-16k/<speaker_id>/{a,e,i,o,u}.wav
+```
+NhanDangTiengNoi_BT2/
+├── README.md
+├── requirements.txt
+├── data/Dataset_vowels/
+│   ├── NguyenAmHuanLuyen-16k/   # train: 28 người × 5 nguyên âm = 140 file
+│   └── NguyenAmKiemThu-16k/     # test : 14 người × 5 nguyên âm =  70 file
+├── src/
+│   ├── tienxuly.py         # BƯỚC A: chuẩn hoá, chia khung, STE, ngưỡng Otsu, chọn đoạn nguyên âm
+│   ├── bt2_mfcc_kmeans.py  # BƯỚC B → D: 1/3 giữa, MFCC, vector TB, K-means K=1..9, Euclidean,
+│   │                       #             ma trận nhầm lẫn, summary.md   ← CHẠY FILE NÀY
+│   ├── vehinh.py           # MỌI HÌNH: 3 file kia `import vehinh`, xong mỗi bước gửi 2 file mẫu sang vẽ
+│   └── bt2_compare.py      # đối chiếu phương pháp: MA, cửa sổ chữ nhật/Hann, 26/64/không Mel
+└── results/                # tên hình bắt đầu bằng bước tạo ra nó; mỗi hình vẽ cho 2 file mẫu
+    ├── A_tienxuly/         # A1_waveform, A2_chia_khung, A3_STE, A4_nguong_otsu, A5_doan_nguyen_am,
+    │                       # A_tong_hop_<file> (4 ô / file)
+    ├── bt2_mfcc_kmeans/    # B1_vung_on_dinh, B1_vi_sao_1_3_giua, B2_hamming_fft, B3_mfcc,
+    │                       # B3_mfcc_1_khung, B3_duong_bao, B4_trung_binh_khung, B4_vector_mau_K1,
+    │                       # B5_kmeans_pca, B5_vector_mau_K2..9, C_so_khop,
+    │                       # D_do_chinh_xac_theo_K, D_ma_tran_nham_lan_K4 / _K1,
+    │                       # predictions_K1..9.csv, accuracy_by_K.csv, summary.md
+    └── bt2_compare/        # ss_A3_ste_ma_zcr, ss_A4_nguong, ss_B2_cua_so, ss_B3_mel,
+                            # comparison.png/.csv, summary.md
 ```
 
-Do not commit teacher-provided audio without permission. `datasets/`, `*.wav` and `*.zip` are ignored.
-
-## Installation
+## 2. Cài đặt và chạy
 
 ```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# Linux/macOS: source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pytest -q
+
+python src/bt2_mfcc_kmeans.py     # chạy cả bước A → D, ~10 giây
+python src/bt2_compare.py         # đối chiếu phương pháp, ~10 giây
+python src/tienxuly.py            # (tuỳ chọn) chỉ chạy bước A
 ```
 
-## Run experiments
+Hai file mẫu dùng để vẽ output từng bước khai báo ở `MAU` trong `tienxuly.py`:
+`01MDA/a.wav` (file sạch) và `03MAB/u.wav` (file khó, Otsu cắt ra 6 đoạn).
 
-```bash
-python run.py --data Dataset_vowels --task bt1
-python run.py --data Dataset_vowels --task bt2
-python run.py --data Dataset_vowels --task bt3 --folds 4 --em-iterations 15
-python run.py --data Dataset_vowels --task all
+## 3. Pipeline
+
+```
+.wav → A1 chuẩn hoá → A2 chia khung 25/10 ms → A3 STE (dB) → A4 ngưỡng Otsu → A5 gộp lặng < 300 ms, lấy đoạn dài nhất
+     → B1 lấy 1/3 giữa → B2 Hamming + FFT 512 → B3 40 bộ lọc Mel → log → DCT → 13 MFCC
+     → B4 trung bình M khung, trung bình 28 người (cơ bản)  |  B5 K-means trên mọi khung ổn định (nâng cao)
+     → C1 khoảng cách Euclidean tới 5×K vector mẫu, chọn nhỏ nhất
 ```
 
-Fast engineering smoke test (not a full BT3 hyperparameter experiment):
+| Bước | Input → Output | Nguồn |
+|---|---|---|
+| A1 | .wav → x[n] ∈ [−1, 1] | IIT Guwahati lab |
+| A2–A5 | x[n] → đoạn nguyên âm [s, e] | Chapter 6, Lecture 6.1–6.2 |
+| B1 | [s, e] → 1/3 giữa (M = 5–20 khung) | Đề mục 2a |
+| B2–B3 | khung 400 mẫu → 13 hệ số MFCC | CMU slide 16–49; CITA 2021 mục 3.1 |
+| B4 | M × 13 → 1 vector/file → 5 vector mẫu | Đề mục 2c, 2d |
+| B5 | ≈ 260 khung × 13 / nguyên âm → K tâm | Đề phần nâng cao; CITA 2021 mục 3.1, 4.2 |
+| C1 | vector test + 5×K tâm → nhãn | Đề mục 3; CITA 2021 mục 3.1 |
 
-```bash
-python run.py --data Dataset_vowels --task bt3 --folds 2 --em-iterations 4 --quick-bt3
-```
+## 4. Kết quả
 
-Outputs under `results/`: CSV predictions and accuracy, confusion matrices, characteristic vector graphs, EM convergence plots, training log, and serialized final HMMs. Results from `--quick-bt3` have `quick_smoke_test: true` and must **not** be reported as a 27-configuration search.
+Output bắt buộc (`results/bt2_mfcc_kmeans/`):
+- Nhãn dự đoán + Đúng/Sai từng file test: `predictions_K1.csv` (cơ bản), `predictions_K2..9.csv`
+- 5 vector MFCC trên cùng 1 đồ thị: `B4_vector_mau_K1.png` (và `B5_vector_mau_K*.png`)
+- Độ chính xác theo K: `accuracy_by_K.csv`, `D_do_chinh_xac_theo_K.png`
+- Ma trận nhầm lẫn của K tốt nhất (có highlight): `D_ma_tran_nham_lan_K4.png`
 
-## Implementation details
+| Phương pháp | K | CV train (4-fold) | Test |
+|---|---|---|---|
+| Cơ bản (TB 28 người) | 1 | 85.71 | 92.86 |
+| K-means | 2 | 87.14 | 92.86 |
+| K-means | 3 | 88.57 | 88.57 |
+| K-means | **4** | 84.29 | **94.29** (5 seed: 94.86 ± 0.70) |
+| K-means | 5 | 87.14 | 94.29 |
+| K-means (đối chiếu) | 6 | 86.43 | 97.14 (5 seed: 95.14 ± 1.14) |
+| K-means (đối chiếu) | 7 | 87.14 | 95.71 |
+| K-means (đối chiếu) | 8 | 85.00 | 94.29 |
+| K-means (đối chiếu) | 9 | 82.86 | 94.29 |
 
-1. 25 ms frames, 10 ms hop, Hamming window; dynamic short-time-energy VAD.
-2. BT1/BT2 keep only the middle third of the detected vowel. Average frames to a per-file vector, then average equally across training speakers for the basic template.
-3. BT1 uses a two-sided `np.fft.fft` and preserves the teacher-specified N_FFT vector length. Zero-padding does **not** create additional signal information.
-4. BT2 K-means receives **all stable-region frame MFCC vectors of each vowel**, not pre-averaged speaker vectors; five separate K-means models. For testing, use one 13-D averaged vector and the minimum over 5×K Euclidean distances.
-5. BT3 preserves complete detected utterance sequences (rather than temporal averages) and fits five independent Gaussian-mixture HMMs. Each HMM's hidden states have self/next transitions (left-to-right). EM trains sequence-wise without fictitious boundaries. Model score is utterance log-likelihood; argmax selects vowel.
-6. The implementation uses a pure NumPy/SciPy HMM instead of `hmmlearn` to make all training parameters inspectable. A small covariance floor stabilizes mixture fitting.
+Theo đề, ma trận nhầm lẫn lấy K tốt nhất trong K = 2..5 → **K = 4, 94.29% (66/70)**. K = 6..9 chạy thêm để đối chiếu; CV trên train không tăng khi K > 5.
 
-## Limitations and verification
+![](results/bt2_mfcc_kmeans/B4_vector_mau_K1.png)
+![](results/bt2_mfcc_kmeans/D_do_chinh_xac_theo_K.png)
+![](results/bt2_mfcc_kmeans/D_ma_tran_nham_lan_K4.png)
 
-- STE threshold 0.12, HTK mel filters and FFT size 512 for MFCC are **implementation choices**, not instructor-prescribed constants. They must be documented and reused consistently.
-- The basic VAD should be visually inspected, especially for very quiet vowels.
-- The MFCC convention here uses coefficients C0–C12. A cited paper may use 12 coefficients plus log-energy; these conventions are not identical.
-- EM traces may be non-monotone under regularization/covariance flooring. Check logs for instability. Full BT3 grid may take significant compute.
-- The Git history must reflect actual development; do not claim historical stepwise authorship from synthetic commits.
+### Đối chiếu phương pháp cho từng bước (`results/bt2_compare/`)
 
-## Instructor checklist
+Mỗi dòng chỉ thay 1 bước so với cấu hình nhóm; chọn theo CV trên train (1 file trong 1 fold = 2.86%).
 
-See [docs/TEACHER_REQUIREMENTS.md](docs/TEACHER_REQUIREMENTS.md) for source-to-code mapping, potential deviations and reporting guidelines.
+| Phương án | Bước | CV K=1 | CV K=4 | Test K=1 | Test K=4 |
+|---|---|---|---|---|---|
+| **Cấu hình nhóm: STE, Hamming, 40 Mel** | — | 85.71 | 84.29 | 92.86 | 94.29 |
+| MA thay STE | Phân đoạn | 85.00 | 84.29 | 87.14 | 92.86 |
+| Cửa sổ chữ nhật | Cửa sổ | 88.57 | 86.43 | 91.43 | 95.71 |
+| Cửa sổ Hann | Cửa sổ | 85.00 | 87.14 | 87.14 | 91.43 |
+| 26 bộ lọc Mel | Bộ lọc Mel | 84.29 | 85.71 | 90.00 | 94.29 |
+| 64 bộ lọc Mel | Bộ lọc Mel | 86.43 | 85.71 | 90.00 | 94.29 |
+| Không Mel (cepstrum thường) | Bộ lọc Mel | 67.86 | 73.57 | 70.00 | 77.14 |
 
-## Predict a new WAV with saved BT3 models
+![](results/bt2_compare/comparison.png)
 
-```bash
-python predict_bt3.py --wav "Dataset_vowels/NguyenAmKiemThu-16k/<speaker_id>/a.wav" --model-dir results/bt3
-```
+## 5. Tài liệu tham khảo
 
-Always load the corresponding `best_config.json` together with `hmm_models.joblib` because MFCC dimension depends on the chosen model. Only load `.joblib` files from a trusted source.
-
-## Source walkthrough (Vietnamese)
-
-See [docs/CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) for step-by-step learning notes explaining where every signal-processing equation maps into the implementation.
-
-## Verified example run (2 December 2026)
-
-On the provided 140 Train / 70 Test WAV files:
-
-- **BT1**: FFT 512 = **57/70 (81.43%)**; FFT 1024 = 56/70, FFT 2048 = 56/70.
-- **BT2**: MFCC K=5 = **63/70 (90.00%)**; compare all K via `results/bt2/kmeans_accuracy.csv`.
-- **BT3 full 27-configuration sweep, four speaker-disjoint folds, only FOUR EM updates**: selected 13 MFCC, 5 states, 1 Gaussian; average CV **90.00%**, final test **63/70 (90.00%)** after retraining. This is an engineering pilot of the full grid, *not* a converged 15-iteration tuning run. Run the default `--em-iterations 15` and report its separate metrics before a final academic submission if time allows.
-
-The earlier `--quick-bt3` one-configuration smoke test scored 65/70, but its 92.86% number is **not** the final selected-model result; `results/bt3` contains the full 27-grid result instead.
-
-See `results/SUMMARY_VI.md` and `results/environment.json` for detailed metrics and the SHA-256 of the original dataset archive.
+1. Đề thi CK K23KTMT — Bài 2.
+2. Ninh Khánh Duy, Chapter 6 — Speech Signal Processing (Lecture 6.1–6.3).
+3. K. Prahallad, Spectrogram, Cepstrum and Mel-Frequency Analysis, CMU (slide 16–49).
+4. Ninh Khánh Duy, Nguyễn Bình Thiên, So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh, CITA 2021.
+5. Hands-on lab on Speech Processing — Time-domain / Frequency-domain processing, 2021.
+6. Short-Term Frequency Domain Processing of Speech, IIT Guwahati Virtual Lab.

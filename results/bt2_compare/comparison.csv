@@ -1,0 +1,8 @@
+﻿phuong_an,buoc,cv_K1,cv_K4,test_K1,test_K4
+"Cấu hình nhóm: STE, Hamming, 40 Mel",—,85.71,84.29,92.86,94.29
+MA thay STE,Phân đoạn,85.0,84.29,87.14,92.86
+Cửa sổ chữ nhật thay Hamming,Cửa sổ,88.57,86.43,91.43,95.71
+Cửa sổ Hann thay Hamming,Cửa sổ,85.0,87.14,87.14,91.43
+26 bộ lọc Mel,Bộ lọc Mel,84.29,85.71,90.0,94.29
+64 bộ lọc Mel,Bộ lọc Mel,86.43,85.71,90.0,94.29
+Không Mel (cepstrum thường),Bộ lọc Mel,67.86,73.57,70.0,77.14

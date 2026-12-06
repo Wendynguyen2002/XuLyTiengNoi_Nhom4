@@ -26,6 +26,7 @@ NhanDangTiengNoi_BT1/
 └── results/ # tên hình bắt đầu bằng bước tạo ra nó; mỗi hình vẽ cho 2 file mẫu
 ├── A_tienxuly/ # A1_waveform, A2_chia_khung, A3_STE, A4_nguong_otsu, A5_doan_nguyen_am
 └── bt1_fft/ # B1_vung_on_dinh, B2_hamming_fft, B3_chuan_hoa_L2,
+
 B4_vector_mau, D_do_chinh_xac_theo_NFFT,
 D_ma_tran_nham_lan_512, E_phan_tich_loi, predictions.csv
 text
@@ -87,8 +88,14 @@ Các cặp nguyên âm dễ nhầm lẫn: /a/, /e/, /o/, /u/ nhận đúng nhi�
 
 Lý do: Phổ FFT thô giữ các gai hài âm (cao độ riêng của mỗi người) → người có cao độ khác mẫu bị khớp nhầm. Đây là lý do BT2 đổi sang trích xuất đặc trưng MFCC để khắc phục nhược điểm này.
 
+Hình ảnh kết quả chạy thực tế
+1. Vector đặc trưng FFT của 5 nguyên âm (N_FFT = 512)
 https://results/bt1_fft/B4_vector_mau.png
+
+2. Ma trận nhầm lẫn (N_FFT = 512)
 https://results/bt1_fft/D_ma_tran_nham_lan_512.png
+
+3. Phân tích các file nhận sai
 https://results/bt1_fft/E_phan_tich_loi.png
 
 5. Tài liệu tham khảo

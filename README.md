@@ -6,10 +6,9 @@
 | **Lớp học phần** | `<MÃ LỚP HP>` (K23KTMT) |
 | **Giảng viên** | TS. Ninh Khánh Duy |
 | **Tên đề tài** | Phân tích phổ và nhận dạng tiếng nói — Bài 2: nhận dạng nguyên âm dùng đặc trưng phổ MFCC và phân cụm K-means |
-| **Người thực hiện BT2** | Nguyễn Hữu Trọng — 102240426 — GitHub `@<github-id>` |
-| **Nhóm** | `<TÊN NHÓM>`: `<Họ tên – MSSV – GitHub ID của các thành viên>` |
+| **Người thực hiện BT2** | Nguyễn Thị Như Quỳnh |
+| **Nhóm** | `<4>`: `<Họ tên – MSSV – GitHub ID của các thành viên>` |
 
-Nhánh này chứa **toàn bộ BT2 từ đầu đến cuối**: dữ liệu, mã nguồn, kết quả.
 
 ## 1. Cấu trúc
 

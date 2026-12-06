@@ -1,0 +1,6 @@
+,cv_train,cv_train,cv_train,test,test,test
+N_FFT,512,1024,2048,512,1024,2048
+variant,,,,,,
+"Khung 25 ms, chuẩn hoá L2 (chọn)",87.86,87.86,87.86,90.0,90.0,90.0
+"Khung 25 ms, không chuẩn hoá",82.14,82.86,82.86,82.86,82.86,82.86
+"Khung = N_FFT mẫu, chuẩn hoá L2",85.0,80.0,79.29,85.71,78.57,77.14

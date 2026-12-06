@@ -1,0 +1,12 @@
+@"
+data/
+*.zip
+github_link.txt
+run_all.sh
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
+"@ | Add-Content -Path .gitignore -Encoding utf8

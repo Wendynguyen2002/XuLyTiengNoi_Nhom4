@@ -1,110 +1,154 @@
-# BT1 — Nhận dạng nguyên âm dùng đặc trưng phổ FFT
+# BT1 - Nhận dạng nguyên âm tiếng Việt bằng đặc trưng phổ FFT
+
+<p align="center">
+  <strong>Bài tập lớn môn Xử lý tín hiệu số</strong><br>
+  Nhận dạng 5 nguyên âm tiếng Việt /a/, /e/, /i/, /o/, /u/ với đặc trưng phổ FFT và so khớp mẫu
+</p>
+
+## Thông tin đề tài
 
 | | |
 |---|---|
-| **Tên học phần** | Xử lý tín hiệu số |
-| **Lớp học phần** | `<MÃ LỚP HP>` (K23KTMT) |
+| **Học phần** | Xử lý tín hiệu số |
+| **Lớp học phần** | K23KTMT - `<Mã lớp học phần>` |
 | **Giảng viên** | TS. Ninh Khánh Duy |
-| **Tên đề tài** | Phân tích phổ và nhận dạng tiếng nói — Bài 1: nhận dạng nguyên âm dùng đặc trưng phổ FFT |
-| **Người thực hiện BT1** | `<Họ tên>` |
-| **Nhóm** | `<4>`: `<Họ tên – MSSV – GitHub ID của các thành viên>` |
+| **Đề tài** | Phân tích phổ và nhận dạng tiếng nói - Bài 1: Nhận dạng nguyên âm dùng đặc trưng phổ FFT |
+| **Người thực hiện BT1** | Luan (`<Họ tên đầy đủ>` - `<MSSV>` - `<GitHub ID>`) |
+| **Nhóm** | Nhóm 4 - `<Thông tin các thành viên>` |
 
+> Trước khi nộp, cập nhật các trường thông tin cá nhân và mã lớp còn đặt trong dấu `<...>`.
 
-## 1. Cấu trúc
-NhanDangTiengNoi_BT1/
+## Giới thiệu
+
+Chương trình nhận dạng năm nguyên âm tiếng Việt theo hướng không phụ thuộc người nói. Từ mỗi tệp âm thanh, hệ thống tìm vùng nguyên âm, lấy phần ổn định ở giữa, tính phổ FFT đã chuẩn hóa rồi so sánh với năm vector mẫu được xây dựng từ tập huấn luyện.
+
+**Kết quả trên tập kiểm thử:** 90.00% (63/70 tệp) với cả ba kích thước FFT đã khảo sát: 512, 1024 và 2048. Vì kết quả bằng nhau, báo cáo dùng N_FFT = 512 làm cấu hình đại diện do vector có ít chiều nhất.
+
+## Kết quả minh họa
+
+### Phân đoạn tín hiệu
+
+Ví dụ dạng sóng, năng lượng ngắn hạn và vùng nguyên âm được xác định trong các tệp mẫu:
+
+| Nguyên âm /a/ | Nguyên âm /i/ |
+|---|---|
+| ![Minh họa phân đoạn nguyên âm a](results/segmentation/01MDA_a.png) | ![Minh họa phân đoạn nguyên âm i](results/segmentation/02FVA_i.png) |
+
+### Vector phổ FFT của năm nguyên âm
+
+Mỗi đường biểu diễn là vector mẫu trung bình của một nguyên âm, được tính từ 28 người nói trong tập huấn luyện. Hình dưới dùng N_FFT = 512 và gồm cả vùng tần số thấp phóng to lẫn toàn dải.
+
+![Vector mẫu FFT cho năm nguyên âm](results/bt1_fft/templates_NFFT512.png)
+
+### Độ chính xác theo kích thước FFT
+
+| N_FFT | Số chiều phổ một phía | Độ chính xác kiểm thử |
+|---:|---:|---:|
+| 512 | 257 | 90.00% (63/70) |
+| 1024 | 513 | 90.00% (63/70) |
+| 2048 | 1025 | 90.00% (63/70) |
+
+![Ma trận nhầm lẫn tốt nhất, N_FFT = 512](results/bt1_fft/confusion_best.png)
+
+Ma trận nhầm lẫn cho thấy /a/, /e/, /o/, /u/ được nhận đúng 13/14 mẫu mỗi loại; /i/ được nhận đúng 11/14 mẫu. Lỗi thường gặp nhất là /i/ bị dự đoán thành /u/ (3 mẫu).
+
+## Phương pháp
+
+```text
+Tệp WAV
+  -> chuẩn hóa biên độ
+  -> chia khung 25 ms, dịch khung 10 ms
+  -> tính năng lượng ngắn hạn (STE), dùng ngưỡng Otsu xác định tiếng nói
+  -> gộp khoảng lặng ngắn và chọn đoạn nguyên âm dài nhất
+  -> lấy 1/3 ở giữa làm vùng ổn định
+  -> cửa sổ Hamming, tính phổ biên độ FFT (N_FFT = 512 / 1024 / 2048)
+  -> chuẩn hóa vector phổ theo chuẩn L2
+  -> trung bình các khung thành vector cho mỗi tệp
+  -> trung bình vector theo nguyên âm trên 28 người nói để tạo 5 mẫu
+  -> phân loại bằng khoảng cách Euclidean nhỏ nhất
+```
+
+### Tham số và lựa chọn
+
+| Thành phần | Cấu hình | Mục đích |
+|---|---|---|
+| Khung tín hiệu | 400 mẫu (25 ms), bước 10 ms | Phân tích phổ ngắn hạn |
+| Cửa sổ | Hamming | Giảm rò rỉ phổ ở biên khung |
+| Vùng đặc trưng | 1/3 giữa của đoạn nguyên âm | Hạn chế ảnh hưởng của chuyển tiếp đầu và cuối |
+| FFT | N_FFT = 512, 1024, 2048 | So sánh độ phân giải và số chiều phổ |
+| Chuẩn hóa | Chuẩn L2 | Giảm ảnh hưởng của cường độ ghi âm |
+| Phân loại | Khoảng cách Euclidean tới 5 vector mẫu | Chọn nguyên âm có mẫu gần nhất |
+
+## Kết quả đánh giá
+
+Tập dữ liệu gồm 140 tệp huấn luyện từ 28 người nói và 70 tệp kiểm thử từ 14 người nói, với năm nguyên âm mỗi người. Các kết quả kiểm thử được báo cáo theo từng nguyên âm:
+
+| N_FFT | Số chiều | /a/ | /e/ | /i/ | /o/ | /u/ | Tổng |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 512 | 257 | 92.9% | 92.9% | 78.6% | 92.9% | 92.9% | **90.0%** |
+| 1024 | 513 | 92.9% | 92.9% | 78.6% | 92.9% | 92.9% | **90.0%** |
+| 2048 | 1025 | 92.9% | 92.9% | 78.6% | 92.9% | 92.9% | **90.0%** |
+
+Thử nghiệm đối chiếu dùng kiểm định chéo 4 phần trên tập huấn luyện để chọn cấu hình. Chuẩn hóa L2 đạt 87.86% CV, so với 82.14% khi không chuẩn hóa ở N_FFT = 512. Khi độ dài khung tăng bằng N_FFT, kết quả kiểm thử giảm còn 85.71%, 78.57% và 77.14% lần lượt với N_FFT = 512, 1024 và 2048.
+
+**Nhận xét:** tăng N_FFT không cải thiện kết quả trên tập dữ liệu này. Nhầm lẫn chủ yếu nằm ở nguyên âm /i/. Phổ FFT thô có thể giữ các đặc điểm hài âm gắn với cao độ từng người nói, làm một số mẫu /i/ gần mẫu /u/ hơn. Đây là hướng có thể tiếp tục khảo sát bằng các đặc trưng phổ như MFCC ở bài tiếp theo.
+
+## Cấu trúc dự án
+
+```text
+.
 ├── README.md
 ├── requirements.txt
-├── data/Dataset_vowels/
-│ ├── NguyenAmHuanLuyen-16k/ # train: 28 người × 5 nguyên âm = 140 file
-│ └── NguyenAmKiemThu-16k/ # test : 14 người × 5 nguyên âm = 70 file
+├── data/
+│   └── Dataset_vowels/
+│       ├── NguyenAmHuanLuyen-16k/
+│       └── NguyenAmKiemThu-16k/
 ├── src/
-│ ├── tienxuly.py # BƯỚC A: chuẩn hoá, chia khung, STE, ngưỡng Otsu, chọn đoạn nguyên âm
-│ ├── bt1_fft.py # BƯỚC B → D: 1/3 giữa, FFT, vector TB, chuẩn hoá L2, Euclidean,
-│ │ # ma trận nhầm lẫn, phân tích lỗi ← CHẠY FILE NÀY
-│ ├── features.py # Các hàm trích xuất đặc trưng FFT và chuẩn hoá L2
-│ └── vehinh.py # MỌI HÌNH: vẽ phổ tín hiệu, vector mẫu, ma trận nhầm lẫn
-└── results/ # tên hình bắt đầu bằng bước tạo ra nó; mỗi hình vẽ cho 2 file mẫu
-├── A_tienxuly/ # A1_waveform, A2_chia_khung, A3_STE, A4_nguong_otsu, A5_doan_nguyen_am
-└── bt1_fft/ # B1_vung_on_dinh, B2_hamming_fft, B3_chuan_hoa_L2,
+│   ├── common.py       # cấu hình dữ liệu, phân đoạn, hàm vẽ và tiện ích
+│   ├── features.py     # trích xuất vector phổ FFT
+│   └── bt1_fft.py      # chạy đánh giá BT1 và xuất kết quả
+└── results/
+    ├── segmentation/  # ảnh minh họa các ví dụ phân đoạn
+    └── bt1_fft/       # ảnh, CSV dự đoán và tổng kết
+```
 
-B4_vector_mau, D_do_chinh_xac_theo_NFFT,
-D_ma_tran_nham_lan_512, E_phan_tich_loi, predictions.csv
-text
+Thư mục `data/` được loại khỏi Git theo `.gitignore`. Cần đặt bộ dữ liệu vào đúng các thư mục trên trước khi chạy. Dự án cũng cần các thư viện được liệt kê trong `requirements.txt`.
 
-## 2. Cài đặt và chạy
+## Cài đặt và chạy
+
+Yêu cầu Python 3.10 trở lên.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python -m venv .venv
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# macOS / Linux: dùng lệnh activate tương ứng của shell
 pip install -r requirements.txt
+python src/bt1_fft.py
+```
 
-python src/bt1_fft.py             # chạy cả bước A → D, ~10 giây
-python src/tienxuly.py            # (tuỳ chọn) chỉ chạy bước A
-Hai file mẫu dùng để vẽ output từng bước khai báo ở MAU trong tienxuly.py:
-01MDA/a.wav (file sạch) và 03MAB/u.wav (file khó, Otsu cắt ra 6 đoạn).
+Sau khi chạy, chương trình ghi các tệp dự đoán, biểu đồ vector mẫu, ma trận nhầm lẫn và bảng tổng kết vào `results/bt1_fft/`; hình phân đoạn mẫu nằm trong `results/segmentation/`.
 
-3. Pipeline
-text
-.wav → A1 chuẩn hoá → A2 chia khung 25/10 ms → A3 STE (dB) → A4 ngưỡng Otsu → A5 gộp lặng < 300 ms, lấy đoạn dài nhất
-     → B1 lấy 1/3 giữa → B2 Hamming + FFT (N_FFT = 512 / 1024 / 2048) → B3 Chuẩn hoá L2 (chia cho chuẩn vector)
-     → B4 trung bình M khung (M = 5-20) → 1 vector/file → trung bình 28 người → 5 vector mẫu
-     → C1 khoảng cách Euclidean tới 5 vector mẫu, chọn nhỏ nhất
-Bước	Input → Output	Nguồn
-A1	.wav → x[n] ∈ [−1, 1]	IIT Guwahati lab
-A2–A5	x[n] → đoạn nguyên âm [s, e]	Chapter 6, Lecture 6.1–6.2
-B1	[s, e] → 1/3 giữa (M = 5–20 khung)	Đề mục 2a
-B2	khung 400 mẫu × Hamming → |X(k)|: 257 / 513 / 1025 điểm	Đề mục 2b
-B3	vector độ dài 1 (chỉ còn hình dạng)	Đề mục 2c
-B4	M vector → 1 vector/file → 5 vector mẫu	Đề mục 2d
-C1	vector test + 5 mẫu → nhãn (khoảng cách nhỏ nhất)	Đề mục 3
-Lựa chọn phương pháp (từ Slide 6)
-Khâu	Phương pháp, tham số	Vì sao chọn, không chọn cách khác
-Vùng ổn định	1/3 giữa nguyên âm	Đầu và cuối nguyên âm đang chuyển tiếp; ở giữa miệng giữ nguyên hình dạng nên phổ ổn định nhất
-Khung, cửa sổ	400 mẫu (25 ms), Hamming, zero-pad tới N_FFT	Cửa sổ nhất gây rò rỉ phổ. Khung dài = N_FFT cho CV 85.0 / 80.0 / 79.3%, kém hơn khung 25 ms
-FFT	numpy.fft.rfft, N_FFT 512 / 1024 / 2048	Hàm thư viện như đề cho phép; rfft chỉ trả nửa phổ không trùng lặp
-Chuẩn hoá	Chia mỗi vector cho chuẩn L2	Bỏ ảnh hưởng nói to/nhỏ. CV 4-fold trên train: có L2 87.86%, không chuẩn hoá 82.14%
-So khớp	Euclidean tới 5 vector mẫu, lấy nhỏ nhất	Đúng mô hình tìm kiếm [4]; vector đã chuẩn hoá nên Euclidean tương đương so góc giữa 2 phổ
-4. Kết quả
-Output bắt buộc (results/bt1_fft/):
+## Tệp kết quả
 
-Nhãn dự đoán + Đúng/Sai từng file test: predictions.csv
+| Tệp | Nội dung |
+|---|---|
+| `results/bt1_fft/predictions_NFFT512.csv` | Nhãn thật, nhãn dự đoán, kết quả đúng/sai và khoảng cách tới từng mẫu với N_FFT = 512 |
+| `results/bt1_fft/predictions_NFFT1024.csv` | Dự đoán với N_FFT = 1024 |
+| `results/bt1_fft/predictions_NFFT2048.csv` | Dự đoán với N_FFT = 2048 |
+| `results/bt1_fft/accuracy_by_NFFT.csv` | Độ chính xác tổng và theo từng nguyên âm |
+| `results/bt1_fft/ablation.csv` | Kết quả đối chiếu chuẩn hóa và độ dài khung |
+| `results/bt1_fft/summary.md` | Bảng tổng kết và ma trận nhầm lẫn dạng Markdown |
+| `results/bt1_fft/templates_NFFT*.png` | Đồ thị vector mẫu theo từng N_FFT |
+| `results/bt1_fft/confusion_best.png` | Ma trận nhầm lẫn cho cấu hình đại diện |
 
-5 vector đặc trưng FFT trên cùng 1 đồ thị (N_FFT = 512): B4_vector_mau.png
+## Tài liệu tham khảo
 
-Độ chính xác theo N_FFT: D_do_chinh_xac_theo_NFFT.png
-
-Ma trận nhầm lẫn của N_FFT tốt nhất (có highlight): D_ma_tran_nham_lan_512.png
-
-Phân tích lỗi (7 file nhận sai): E_phan_tich_loi.png
-
-N_FFT	Số chiều	CV train (4-fold)	Test (70 file)
-512	257	87.86%	90.00% (63/70)
-1024	513	87.86%	90.00%
-2048	1025	87.86%	90.00%
-Thử nghiệm phụ: Không chuẩn hoá L2 (82.86%); Khung dài = N_FFT (85.71 / 78.57 / 77.14%).
-Kết luận: Ba N_FFT bằng nhau nên chọn N_FFT nhỏ nhất (512) cho ma trận nhầm lẫn vì ít chiều, nhanh nhất.
-
-Phân tích lỗi
-Các cặp nguyên âm dễ nhầm lẫn: /a/, /e/, /o/, /u/ nhận đúng nhiều nhất (13/14). Cặp /i/ ít đúng nhất (11/14). Đa số lỗi là /i/ bị nhận thành /u/ (3 lần).
-
-Lý do: Phổ FFT thô giữ các gai hài âm (cao độ riêng của mỗi người) → người có cao độ khác mẫu bị khớp nhầm. Đây là lý do BT2 đổi sang trích xuất đặc trưng MFCC để khắc phục nhược điểm này.
-
-Hình ảnh kết quả chạy thực tế
-1. Vector đặc trưng FFT của 5 nguyên âm (N_FFT = 512)
-https://results/bt1_fft/B4_vector_mau.png
-
-2. Ma trận nhầm lẫn (N_FFT = 512)
-https://results/bt1_fft/D_ma_tran_nham_lan_512.png
-
-3. Phân tích các file nhận sai
-https://results/bt1_fft/E_phan_tich_loi.png
-
-5. Tài liệu tham khảo
-Đề thi CK K23KTMT — Bài 1.
-
-Ninh Khánh Duy, Chapter 6 — Speech Signal Processing (Lecture 6.1–6.3).
-
-K. Prahallad, Spectrogram, Cepstrum and Mel-Frequency Analysis, CMU.
-
-Ninh Khánh Duy, Nguyễn Bình Thiên, So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh, CITA 2021.
-
-Hands-on lab on Speech Processing — Time-domain / Frequency-domain processing, 2021.
+1. Đề thi cuối kỳ học phần Xử lý tín hiệu số K23KTMT - Bài 1.
+2. Ninh Khánh Duy, *Chapter 6 - Speech Signal Processing*, Lecture 6.1-6.3.
+3. K. Prahallad, *Spectrogram, Cepstrum and Mel-Frequency Analysis*, CMU.
+4. Ninh Khánh Duy, Nguyễn Bình Thiên, “So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh”, CITA 2021.
+5. *Hands-on Lab on Speech Processing - Time-domain / Frequency-domain Processing*, 2021.
+6. *Short-Term Frequency Domain Processing of Speech*, IIT Guwahati Virtual Lab.

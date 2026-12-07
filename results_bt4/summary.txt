@@ -1,0 +1,5 @@
+Validation=93.46%
+Train=99.42%
+Config=B_window_boxcar, s=2, m=3
+Smoke=False
+Official test not supplied

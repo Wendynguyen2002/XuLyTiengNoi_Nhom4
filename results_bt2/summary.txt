@@ -1,0 +1,11 @@
+Train-selected config: B_frame20_hop10
+Best reported Test K (2..5): [4, 5], 94.2857%
+Smallest tied K used for detailed figures: 4
+Train: 140 files, 28 speakers
+Test: 70 files, 14 speakers
+Same Test example for A/B/D: 32MTP\a.wav
+Test all other configurations: exploratory only; not used to select config.
+predictions.csv and confusion_matrix.csv: K=4, config=B_frame20_hop10
+models.npz + manifest.json: saved Train templates and feature settings.
+train_accuracy.csv + comparison_train_test.csv: compact experiment tables.
+accuracy_by_K.csv: required comparison at fixed MFCC13.

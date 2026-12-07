@@ -118,7 +118,7 @@ def plot_evaluation(selected_runs, comparison, selected, best, tied_best, folder
     savefig(fig, folder / 'D06_exploratory_configs.png', 'These Test comparisons are not used to choose the pipeline configuration.')
 
 
-# ==================== IN BẢNG KẾT QUẢ TRÊN TERMINAL ====================
+# ==================== IN BẢNG KẾT QUẢ ====================
 def print_result_tables(rows, selected, tied_best):
     """Chỉ định dạng kết quả đã tính; không tạo thêm file trong results_bt2."""
     names = list(dict.fromkeys(row['config'] for row in rows))

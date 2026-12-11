@@ -1,6 +1,19 @@
 # Bài 4 — Nhận dạng 52 từ rời rạc bằng MFCC và GMM-HMM
 
-Nhóm 4 · Nhánh `BT4_Quynh`. Mỗi từ được mô hình hoá bằng một HMM trái-phải, sử dụng chuỗi MFCC 39 chiều và phân phối Gaussian hỗn hợp cho từng trạng thái.
+## Thông tin nhóm 4
+
+- **Học phần** · Xử lí tiếng nói
+- **Giảng viên** · TS. Ninh Khánh Duy
+- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 4
+- **Bài báo tham khảo** · Lê Vũ Công Hòa và cộng sự, *Xây dựng mô-đun điều khiển bằng giọng nói trong ứng dụng đọc báo điện tử cho người khiếm thị* (CITA 2017).
+
+| Họ và tên | MSSV | GitHub ID | Bài phụ trách |
+|---|---|---|---|
+| Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
+| Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
+
+Mỗi từ được mô hình hoá bằng một HMM trái-phải, sử dụng chuỗi MFCC 39 chiều và phân phối Gaussian hỗn hợp cho từng trạng thái.
 
 ## Dữ liệu và cấu trúc
 

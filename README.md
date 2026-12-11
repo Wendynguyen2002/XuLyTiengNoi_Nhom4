@@ -112,7 +112,7 @@ Thử nghiệm đối chiếu dùng kiểm định chéo 4 phần trên tập hu
     └── bt1_fft/       # ảnh, CSV dự đoán và tổng kết
 ```
 
-Thư mục `data/` được loại khỏi Git theo `.gitignore`. Cần đặt bộ dữ liệu vào đúng các thư mục trên trước khi chạy. Dự án cũng cần các thư viện được liệt kê trong `requirements.txt`.
+Nhánh hiện có dữ liệu nguyên âm trong `data/Dataset_vowels/`. Nếu tải mã nguồn không kèm dữ liệu, cần đặt bộ dữ liệu vào đúng cấu trúc trên trước khi chạy. Các thư viện cần thiết được liệt kê trong `requirements.txt`.
 
 ## Cài đặt và chạy
 

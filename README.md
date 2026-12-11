@@ -1,6 +1,19 @@
 # Bài 3 — Nhận dạng nguyên âm bằng MFCC và HMM
 
-Nhóm 4 · Nhánh `BT3_KhoiNguyen`. Bài này mở rộng nhận dạng nguyên âm bằng cách dùng HMM để học chuỗi đặc trưng MFCC của từng nguyên âm.
+## Thông tin nhóm 4
+
+- **Học phần** · Xử lí tiếng nói
+- **Giảng viên** · TS. Ninh Khánh Duy
+- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 3
+- **Bài báo tham khảo** · Ninh Khánh Duy và Nguyễn Bình Thiên, *So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh* (CITA 2021).
+
+| Họ và tên | MSSV | GitHub ID | Bài phụ trách |
+|---|---|---|---|
+| Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
+| Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
+
+Bài này mở rộng nhận dạng nguyên âm bằng cách dùng HMM để học chuỗi đặc trưng MFCC của từng nguyên âm.
 
 ## Dữ liệu và mã nguồn
 

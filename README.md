@@ -10,7 +10,7 @@
 | Họ và tên | MSSV | GitHub ID | Bài phụ trách |
 |---|---|---|---|
 | Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
-| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 và 4 |
 | Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
 
 Mỗi từ được mô hình hoá bằng một HMM trái-phải. Đầu vào là chuỗi MFCC 39 chiều, mỗi trạng thái dùng phân phối Gaussian hỗn hợp với hiệp phương sai đường chéo.

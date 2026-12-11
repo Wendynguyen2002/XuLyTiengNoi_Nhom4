@@ -1,5 +1,5 @@
 # BT1 - Nhận dạng nguyên âm tiếng Việt bằng đặc trưng phổ FFT
-# XEM CHI TIẾT CÁC HÌNH TẠI READ_ME CÁC NHÁNH BT1, 2, 3, 4
+# XEM CHI TIẾT CÁC HÌNH, SOURCE CODE CÁC NHÁNH BT1, 2, 3, 4
 
 ## Thông tin nhóm 4
 

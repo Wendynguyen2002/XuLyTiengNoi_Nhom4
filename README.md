@@ -305,28 +305,26 @@ Code dừng nếu người nói của test trùng với train hoặc có file WA
 
 Các số liệu trên lấy từ kết quả đã lưu trong `results_bt2/`.
 
-
-
-# Bài 2 — Nhận dạng 5 nguyên âm bằng MFCC và K-means
+# Bài 4 — Nhận dạng 52 từ rời rạc bằng MFCC và GMM-HMM
 
 ## Thông tin nhóm 4
 
 - **Học phần** · Xử lí tiếng nói
 - **Giảng viên** · TS. Ninh Khánh Duy
-- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 2
-- **Tài liệu tham khảo** · Slide Chapter 6 (phân đoạn tiếng nói/khoảng lặng); CITA 2021 mục 3.1, Hình 2 (trích đặc trưng MFCC); slide CMU 16–49 (MFCC, K-means).
+- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 4
+- **Bài báo tham khảo** · Lê Vũ Công Hòa và cộng sự, *Xây dựng mô-đun điều khiển bằng giọng nói trong ứng dụng đọc báo điện tử cho người khiếm thị* (CITA 2017).
 
 | Họ và tên | MSSV | GitHub ID | Bài phụ trách |
 |---|---|---|---|
 | Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
-| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 và 4 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
 | Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
 
-Mỗi file nguyên âm được biểu diễn bằng một vector MFCC 13 chiều (N_MFCC = 13, cố định theo đề). Bài so sánh hai cách xây mẫu: vector trung bình (Mean) và K-means với K = 2, 3, 4, 5 tâm cho mỗi nguyên âm. Nhận dạng bằng khoảng cách Euclidean tự cài đặt.
+Mỗi từ được mô hình hoá bằng một HMM trái-phải. Đầu vào là chuỗi MFCC 39 chiều, mỗi trạng thái dùng phân phối Gaussian hỗn hợp với hiệp phương sai đường chéo.
 
 ## Dữ liệu và cấu trúc
 
-Tập train gồm 28 người nói, mỗi người 5 nguyên âm /a/, /e/, /i/, /o/, /u/, tổng 140 file. Tập test gồm 14 người nói khác, tổng 70 file. Nhãn lấy từ tên file (`a.wav` … `u.wav`); thư mục cha là mã người nói.
+Tập train gồm 20 người nói A..T, mỗi người 52 từ, tổng 1.040 file. Mã số trong tên file được ánh xạ sang từ bằng `Dataset_words/TextLabels.txt`; ví dụ `A01.wav` tương ứng `VC001`.
 
 ```text
 .
@@ -334,20 +332,29 @@ Tập train gồm 28 người nói, mỗi người 5 nguyên âm /a/, /e/, /i/, 
 ├── requirements.txt
 ├── xulytrain.py
 ├── chaytest.py
-├── Dataset_vowels/
-│   ├── NguyenAmHuanLuyen-16k/<nguoi_noi>/{a,e,i,o,u}.wav
-│   └── NguyenAmKiemThu-16k/<nguoi_noi>/{a,e,i,o,u}.wav
-└── results_bt2/
+├── Dataset_words/
+│   ├── TextLabels.txt
+│   ├── TextLabels.docx
+│   ├── train/<nguoi_noi>/<nguoi_noi><so_thu_tu>.wav
+│   └── test/                      ← đặt file test GV gửi vào đây
+└── results_bt4/
     ├── models.npz
     ├── manifest.json
-    ├── train_accuracy.csv
-    ├── comparison_train_test.csv
-    ├── accuracy_by_K.csv
-    ├── predictions.csv
-    ├── confusion_matrix.csv
+    ├── split.json
+    ├── hmm_grid.csv
+    ├── training_diagnostics.csv
+    ├── segmentation_frames.csv
+    ├── predictions_cv.csv
+    ├── predictions_train.csv
+    ├── vocab_nstates.csv
     ├── summary.txt
-    └── figures/<cau_hinh_duoc_chon>/presentation/
+    ├── figures/
+    │   ├── confusion_cv.png / confusion_cv.csv
+    │   └── presentation/
+    └── test/                      ← chaytest.py ghi kết quả test vào đây
 ```
+
+Bộ kết quả hiện tại chưa có tập test chính thức. Khi GV gửi dữ liệu, chép file vào `Dataset_words/test/`. Có thể để file phẳng (`U01.wav` … `U52.wav`) hoặc chia thư mục theo người nói như train.
 
 ## Cài đặt
 
@@ -361,105 +368,140 @@ python -m pip install -r requirements.txt
 
 Trên Linux/macOS, kích hoạt bằng `source .venv/bin/activate`. Có thể gọi trực tiếp Python trong môi trường ảo nếu không kích hoạt được.
 
-## Huấn luyện và lựa chọn cấu hình
+## Huấn luyện và lựa chọn mô hình
 
-`xulytrain.py` chỉ đọc tập train, không đọc test:
+Chương trình không ghi đè thư mục đã có `manifest.json`. Để giữ nguyên kết quả có sẵn, chạy với thư mục đầu ra mới:
 
 ```bash
-python xulytrain.py
+python xulytrain.py --out results_bt4_new
 ```
 
 Pipeline:
 
-1. Đọc WAV, chuyển mono 16 kHz, bỏ DC, chuẩn hoá biên độ đỉnh về [−1, 1].
-2. Phân đoạn nguyên âm/khoảng lặng bằng năng lượng ngắn hạn. Tính log-STE trên khung 25 ms, bước 10 ms, rồi lấy ngưỡng Otsu trên histogram 100 bin của từng file. Gộp khoảng lặng nội bộ ngắn hơn 300 ms, bỏ đoạn tiếng nói ngắn hơn 60 ms, sau đó giữ đoạn tiếng nói dài nhất làm vùng nguyên âm.
-3. Chia vùng nguyên âm thành 3 phần bằng nhau và chỉ lấy **1/3 ở giữa**, là vùng ổn định của nguyên âm.
-4. Trích MFCC trên vùng ổn định qua các bước: tiền nhấn mạnh → chia khung → cửa sổ Hamming → FFT 512 → 40 bộ lọc Mel → log → DCT-II. Giữ **13 hệ số c0..c12** cho mỗi khung, không dùng Δ và ΔΔ.
-5. Lấy trung bình các khung trong một file để được 1 vector 13 chiều cho file đó.
-6. Xây mẫu cho từng nguyên âm:
-   - **Mean (K = 1):** trung bình các vector theo từng người nói, sau đó trung bình đều trên các người nói. Kết quả là 5 vector mẫu.
-   - **K-means (K = 2..5):** phân cụm **toàn bộ khung ổn định** của từng nguyên âm. Khởi tạo bằng K-means++, cập nhật bằng vòng lặp Lloyd tự cài đặt; chạy 10 lần khởi tạo, giữ lần có SSE nhỏ nhất. Kết quả là 5K vector mẫu.
-7. Nhận dạng: tính vector trung bình 13 chiều của file cần nhận dạng, tính khoảng cách Euclidean (tự cài đặt) đến 5 hoặc 5K mẫu, chọn nhãn của mẫu gần nhất.
-8. Khảo sát 14 cấu hình đặc trưng. Mỗi cấu hình chỉ đổi một tham số so với BASE (khung 25 ms, bước 10 ms, không tiền nhấn mạnh, Hamming, FFT 512, 40 Mel, phổ công suất):
-   - khung/bước: 20, 25, 30 ms × bước 10, 20 ms;
-   - tiền nhấn mạnh α = 0,97;
-   - cửa sổ Hann, cửa sổ chữ nhật;
-   - FFT 1024, 2048;
-   - 26 hoặc 64 bộ lọc Mel;
-   - phổ biên độ thay cho phổ công suất.
-9. Chọn cấu hình chỉ dựa trên tập train: ưu tiên accuracy của Mean, nếu hoà thì so trung bình accuracy của K = 2..5. Đây là accuracy trên chính tập train, không phải validation.
+1. Đọc WAV, chuyển mono 16 kHz, bỏ DC, chuẩn hoá biên độ đỉnh.
+2. Phân đoạn từ bằng năng lượng ngắn hạn: log-STE trên khung 25 ms, bước 10 ms. Ngưỡng Otsu tính trên histogram 100 bin của từng file. Gộp các khoảng lặng nội bộ ngắn hơn 300 ms, bỏ đoạn tiếng nói ngắn hơn 60 ms, rồi lấy từ đoạn tiếng nói đầu tiên đến đoạn cuối cùng, nới thêm 50 ms mỗi bên.
+3. Trích MFCC theo các bước: pre-emphasis α = 0,97 → khung 25 ms, bước 10 ms → cửa sổ Hamming → FFT 512 → 40 bộ lọc Mel → log → DCT. Đặc trưng gồm 12 hệ số cepstrum c1..c12 và log năng lượng E, thêm Δ và ΔΔ, tổng 39 chiều. Toàn bộ chuỗi khung được giữ nguyên, không lấy trung bình.
+4. Chia **4-fold cross-validation theo người nói** (seed 2026), mỗi fold 5 người. Mỗi lượt huấn luyện trên 15 người (780 file) và đánh giá trên 5 người còn lại (260 file). Mỗi người nói nằm ở fold kiểm tra đúng một lần.
 
-Tuỳ chọn khác:
+   | Fold | Người nói kiểm tra |
+   |---:|---|
+   | 1 | C, N, O, R, T |
+   | 2 | B, H, M, Q, S |
+   | 3 | A, D, E, G, L |
+   | 4 | F, I, J, K, P |
+
+5. Khảo sát đủ 9 cặp s ∈ {1, 2, 3}, nMixes ∈ {1, 2, 3}. Số trạng thái mỗi từ được tính bằng `max(3, s × số âm vị)`. Số âm vị đếm từ chữ viết tiếng Việt: âm đầu + âm chính + âm cuối, trong đó nguyên âm đôi tính là 1. Xem số âm vị và số trạng thái của từng từ trong `vocab_nstates.csv`.
+6. Huấn luyện mỗi HMM qua ba bước:
+   - khởi tạo flat-start: chia đều mỗi chuỗi theo thời gian, chạy K-means trong từng trạng thái;
+   - khởi tạo Viterbi: giải mã tìm chuỗi trạng thái tối ưu, ước tính lại Gaussian và xác suất chuyển, lặp đến khi phép gán không đổi;
+   - tái ước tính bằng Baum–Welch (EM) đến khi log-likelihood tăng dưới 0,001 hoặc đủ 60 vòng.
+7. Chọn cặp có accuracy CV trung bình cao nhất; nếu hoà thì ưu tiên mô hình ít tham số hơn. Sau đó huấn luyện lại trên toàn bộ 1.040 file và lưu 52 HMM.
+8. Khi nhận dạng, tính log-likelihood bằng Forward trên 52 HMM và chọn nhãn có điểm lớn nhất. Viterbi dùng để tìm chuỗi trạng thái tối ưu của mô hình dự đoán.
+
+Các tuỳ chọn khác:
 
 ```bash
-python xulytrain.py --baseline-only
+python xulytrain.py --survey --out results_bt4_survey
+python xulytrain.py --smoke --out results_bt4_smoke
 ```
 
-`--baseline-only` chỉ chạy cấu hình BASE, bỏ qua khảo sát.
+`--survey` khảo sát thêm các cấu hình đặc trưng bằng CV với HMM tham chiếu s = 2, nMixes = 1, ví dụ khung/bước, pre-emphasis, FFT, số bộ lọc Mel, c0 thay cho log E, z-score. Mỗi cấu hình chỉ đổi một tham số so với cấu hình gốc. `--smoke` chạy thử một cấu hình với 3 vòng EM, không dùng làm kết quả chính thức.
 
 ## Kết quả hiện có
 
-Cấu hình được chọn theo train: `B_frame20_hop10`. Khung 20 ms, bước 10 ms, không tiền nhấn mạnh, cửa sổ Hamming, FFT 512, 40 bộ lọc Mel, phổ công suất, MFCC 13 chiều.
+Cấu hình đặc trưng: `BASE`. Khung 25 ms, bước 10 ms, pre-emphasis 0,97, cửa sổ Hamming, FFT 512, 40 bộ lọc Mel, phổ công suất, 12 MFCC + log E + Δ + ΔΔ = 39 chiều, không chuẩn hoá z-score.
 
-Accuracy theo K (cấu hình `B_frame20_hop10`):
+Accuracy CV 4-fold theo người nói (%) theo cấu hình HMM:
 
-| K | Train (%) | Test đúng / 70 | Test (%) |
-|---|---:|---:|---:|
-| Mean (1) | 89,29 | 62 | 88,57 |
-| 2 | 92,14 | 65 | 92,86 |
-| 3 | 96,43 | 64 | 91,43 |
-| 4 | 97,14 | 66 | **94,29** |
-| 5 | 96,43 | 66 | **94,29** |
+| nMixes | s = 1 | s = 2 | s = 3 |
+|---:|---:|---:|---:|
+| 1 | 73,56 | 77,79 | **80,87** |
+| 2 | 76,63 | 79,42 | 80,48 |
+| 3 | 80,19 | 79,13 | 79,62 |
 
-**Kết quả tốt nhất trong K = 2..5:** K = 4 và K = 5 hoà nhau ở **94,29%** (66/70). Các hình chi tiết và ma trận nhầm lẫn dùng K nhỏ hơn là K = 4. So với Mean (88,57%), K-means tăng 5,71 điểm phần trăm.
+**Cấu hình được chọn:** s = 3, nMixes = 1. Mô hình có 32.891 tham số, trong đó 38 từ dùng 9 trạng thái, 8 từ dùng 6, 5 từ dùng 3 và "Thổ địa" dùng 12.
 
-Ma trận nhầm lẫn trên tập test, K = 4 (hàng là nhãn đúng, cột là nhãn dự đoán):
+| Chỉ số | Giá trị |
+|---|---|
+| CV 4-fold (trung bình ± độ lệch chuẩn) | **80,87% ± 8,35** (841/1.040 file đúng) |
+| Từng fold | 78,08 / 83,08 / 92,69 / 69,62 |
+| Train sau khi huấn luyện lại | 93,65% (974/1.040) |
+| Hội tụ EM khi huấn luyện lại | 41/52 HMM hội tụ; 11 HMM dừng ở 60 vòng |
 
-| Đúng \ Dự đoán | a | e | i | o | u |
-|---|---:|---:|---:|---:|---:|
-| **a** | **13** | 0 | 0 | 1 | 0 |
-| **e** | 2 | **12** | 0 | 0 | 0 |
-| **i** | 0 | 0 | **13** | 0 | 1 |
-| **o** | 0 | 0 | 0 | **14** | 0 |
-| **u** | 0 | 0 | 0 | 0 | **14** |
+Đây là đánh giá CV trên những người nói không có trong lượt huấn luyện, chưa phải accuracy test độc lập.
 
-/o/ và /u/ đúng toàn bộ. Nhầm nhiều nhất là /e/ → /a/ (2 file).
+**Phân tích lỗi CV**, tính từ `predictions_cv.csv` và `confusion_cv.csv`:
 
-![Accuracy theo K](results_bt2/figures/B_frame20_hop10/presentation/D03_accuracy_by_K.png)
+- **Theo người nói:** 9/20 người đạt ≥ 92%. Thấp nhất là I (9,6%), R (55,8%), N (63,5%), J (69,2%). Fold 4 thấp nhất (69,62%) vì chứa người nói I.
+- **Theo từ:** khó nhất là các nguyên âm đơn O (50%), A (55%), I (60%), tiếp theo là Giảm, Tới (65%). Đây là những từ ngắn, chỉ có 1–3 âm vị.
+- **Cặp nhầm nhiều nhất:**
 
-![Ma trận nhầm lẫn K = 4](results_bt2/figures/B_frame20_hop10/presentation/D04_confusion_K4.png)
+| Đúng → Dự đoán | Số lần |
+|---|---:|
+| O → To | 8 |
+| I → Chín | 4 |
+| Tươi → Lui | 4 |
+| Tới → Tươi | 4 |
+| Lại → Bài | 4 |
+| A → Tám | 3 |
 
-![Elbow K-means](results_bt2/figures/B_frame20_hop10/presentation/C08_elbow.png)
+Phần lớn các cặp nhầm có cùng nguyên âm chính và chỉ khác phụ âm đầu hoặc âm cuối, ví dụ O/To, A/Tám, Lại/Bài.
+
+![Ma trận nhầm lẫn CV](results_bt4/figures/confusion_cv.png)
+
+![Chọn mô hình HMM bằng CV](results_bt4/figures/presentation/C06b_hmm_heatmap.png)
+
+![Accuracy CV theo người nói](results_bt4/figures/presentation/C07_validation_by_speaker.png)
+
+![Hội tụ EM của 52 từ](results_bt4/figures/presentation/C03_EM_52words.png)
 
 ## Kiểm thử
 
-Chạy sau khi đã có `results_bt2/` từ bước huấn luyện:
+Dùng mô hình đã có trong `results_bt4/` khi nhận tập test chính thức:
 
 ```bash
 python chaytest.py
 ```
 
-Lệnh trên mặc định đọc `Dataset_vowels/NguyenAmKiemThu-16k/`. Có thể chỉ định thư mục khác hoặc chọn file minh hoạ cho các hình A, B, D:
+Lệnh trên mặc định đọc `Dataset_words/test/` và ghi kết quả vào `results_bt4/test/`. Có thể chỉ định thư mục khác:
 
 ```bash
 python chaytest.py --test <thu_muc_test>
-python chaytest.py --example 32MTP/a.wav
+python chaytest.py --test <thu_muc_test> --labels-csv dapan.csv
+python chaytest.py --test Dataset_words/test --out results_bt4_new
 ```
 
-Code dừng nếu người nói của test trùng với train hoặc có file WAV giống hệt train. Code cũng kiểm tra dải K của mô hình. Test không được dùng để chọn lại cấu hình: kết quả test của 13 cấu hình còn lại chỉ để tham khảo (`comparison_train_test.csv`, hình D06).
+Nhãn đúng của file test được lấy theo thứ tự:
+
+1. `--labels-csv`, mỗi dòng `tên_file,mã_hoặc_từ`, ví dụ `U35.wav,VC035` hoặc `U35.wav,Không`;
+2. tên file theo quy ước train: 1–2 chữ cái người nói + số thứ tự 1..52, ví dụ `U35.wav`, `U_35.wav`;
+3. nếu không đọc được nhãn, file vẫn được nhận dạng nhưng không tính vào accuracy và ma trận nhầm lẫn.
+
+Code kiểm tra checksum mô hình và kích thước tham số. Nếu mã người nói trùng train hoặc file WAV giống hệt train, code chỉ cảnh báo, không dừng. File lỗi được ghi lại và bỏ qua. Số hình Viterbi là 5 mẫu ngẫu nhiên; nếu có ít hơn 5 file thì vẽ tất cả.
+
+Có thể chạy demo bằng dữ liệu train để kiểm tra pipeline:
+
+```bash
+python chaytest.py --test Dataset_words/train/A --demo
+```
+
+Kết quả demo nằm trong `results_bt4/demo/`. Không dùng số này làm accuracy test chính thức, vì các file đó đã được dùng để huấn luyện.
 
 ## Các file đầu ra
 
 | File/thư mục | Nội dung |
 |---|---|
-| [models.npz](results_bt2/models.npz), [manifest.json](results_bt2/manifest.json) | Mẫu Mean và K-means của mọi cấu hình, cấu hình được chọn, mã băm file train |
-| [train_accuracy.csv](results_bt2/train_accuracy.csv) | Accuracy trên train của 14 cấu hình × K = 1..5 |
-| [comparison_train_test.csv](results_bt2/comparison_train_test.csv) | Train và test cạnh nhau cho mọi cấu hình |
-| [accuracy_by_K.csv](results_bt2/accuracy_by_K.csv) | Số file đúng và accuracy test theo K, MFCC 13 |
-| [predictions.csv](results_bt2/predictions.csv) | Dự đoán từng file test (K = 4) |
-| [confusion_matrix.csv](results_bt2/confusion_matrix.csv) | Ma trận nhầm lẫn 5 × 5 (K = 4) |
-| [summary.txt](results_bt2/summary.txt) | Tổng kết |
-| `figures/<cau_hinh>/presentation/` | A01–A05: phân đoạn, 1/3 giữa; B01–B06: các bước MFCC; C01–C08: Mean, K-means, hội tụ, elbow; D01–D06: khoảng cách, accuracy, ma trận nhầm lẫn |
+| [split.json](results_bt4/split.json) | Danh sách người nói của 4 fold |
+| [hmm_grid.csv](results_bt4/hmm_grid.csv) | Accuracy CV của 9 cấu hình HMM, từng fold và số tham số |
+| [vocab_nstates.csv](results_bt4/vocab_nstates.csv) | Số âm vị và số trạng thái từng từ |
+| [segmentation_frames.csv](results_bt4/segmentation_frames.csv) | Biên đoạn từ và số khung của từng file |
+| [training_diagnostics.csv](results_bt4/training_diagnostics.csv) | Chẩn đoán huấn luyện: số vòng EM, trạng thái hội tụ, log-likelihood |
+| [predictions_cv.csv](results_bt4/predictions_cv.csv) | Dự đoán out-of-fold của cấu hình được chọn |
+| [predictions_train.csv](results_bt4/predictions_train.csv) | Dự đoán train sau khi huấn luyện lại |
+| [models.npz](results_bt4/models.npz), [manifest.json](results_bt4/manifest.json) | 52 HMM, cấu hình và thông tin kiểm chứng |
+| [summary.txt](results_bt4/summary.txt) | Tổng kết CV và train |
+| `figures/confusion_cv.*` | Ma trận nhầm lẫn CV 52 × 52 |
+| `figures/presentation/` | Tiền xử lý, MFCC, GMM, EM, ma trận chuyển trạng thái, heatmap chọn mô hình, accuracy theo người nói |
+| `test/` hoặc `demo/` dưới thư mục kết quả | `predictions.csv`, confusion matrix, accuracy theo người nói/theo từ, 5 hình Viterbi, `viterbi_paths.csv`, `summary.txt` |
 
-Các số liệu trên lấy từ kết quả đã lưu trong `results_bt2/`.
-
+Trong confusion matrix, hàng là nhãn đúng, cột là nhãn dự đoán. Các số liệu trên lấy từ kết quả đã lưu trong `results_bt4/`.

@@ -1,6 +1,17 @@
 # Bài 2 — Nhận dạng nguyên âm dùng MFCC và K-means
 
-Nhóm 4 · Người thực hiện: Nguyễn Thị Như Quỳnh · Nhánh `BT2_Quynh`.
+## Thông tin nhóm 4
+
+- **Học phần** · Xử lí tiếng nói
+- **Giảng viên** · TS. Ninh Khánh Duy
+- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 2
+- **Bài báo tham khảo** · Ninh Khánh Duy và Nguyễn Bình Thiên, *So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh* (CITA 2021).
+
+| Họ và tên | MSSV | GitHub ID | Bài phụ trách |
+|---|---|---|---|
+| Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
+| Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
 
 Chương trình nhận dạng 5 nguyên âm `/a/`, `/e/`, `/i/`, `/o/`, `/u/` không phụ thuộc người nói, dùng MFCC 13 chiều và so khớp Euclidean với vector mẫu trung bình hoặc các tâm K-means.
 

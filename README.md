@@ -1,22 +1,17 @@
 # BT1 - Nhận dạng nguyên âm tiếng Việt bằng đặc trưng phổ FFT
 
-<p align="center">
-  <strong>Bài tập lớn môn Xử lý tín hiệu số</strong><br>
-  Nhận dạng 5 nguyên âm tiếng Việt /a/, /e/, /i/, /o/, /u/ với đặc trưng phổ FFT và so khớp mẫu
-</p>
+## Thông tin nhóm 4
 
-## Thông tin đề tài
+- **Học phần** · Xử lí tiếng nói
+- **Giảng viên** · TS. Ninh Khánh Duy
+- **Đề tài** · Phân tích phổ và nhận dạng tiếng nói · Bài 1
+- **Bài báo tham khảo** · Ninh Khánh Duy và Nguyễn Bình Thiên, *So sánh hai phương pháp dùng đường bao phổ và ảnh phổ trong tìm kiếm âm thanh* (CITA 2021).
 
-| | |
-|---|---|
-| **Học phần** | Xử lý tín hiệu số |
-| **Lớp học phần** | K23KTMT - `<Mã lớp học phần>` |
-| **Giảng viên** | TS. Ninh Khánh Duy |
-| **Đề tài** | Phân tích phổ và nhận dạng tiếng nói - Bài 1: Nhận dạng nguyên âm dùng đặc trưng phổ FFT |
-| **Người thực hiện BT1** | Luan (`<Họ tên đầy đủ>` - `<MSSV>` - `<GitHub ID>`) |
-| **Nhóm** | Nhóm 4 - `<Thông tin các thành viên>` |
-
-> Trước khi nộp, cập nhật các trường thông tin cá nhân và mã lớp còn đặt trong dấu `<...>`.
+| Họ và tên | MSSV | GitHub ID | Bài phụ trách |
+|---|---|---|---|
+| Châu Văn Luận | 102230305 | [cluan091005](https://github.com/cluan091005) | Bài 1 |
+| Nguyễn Đức Khôi Nguyên | 102230309 | [khoinguyen2108-oos](https://github.com/khoinguyen2108-oos) | Bài 3 |
+| Nguyễn Thị Như Quỳnh | 102240429 | [Wendynguyen2002](https://github.com/Wendynguyen2002) | Bài 2 và 4 |
 
 ## Giới thiệu
 

@@ -2,19 +2,19 @@
   "config": {
     "frame_ms": 25,
     "hop_ms": 10,
-    "pre": 0.0,
-    "window": "boxcar",
+    "pre": 0.97,
+    "window": "hamming",
     "n_fft": 512,
     "n_mels": 40,
     "power": 2,
     "margin_ms": 50,
     "min_speech_ms": 60,
-    "energy": "c0",
+    "energy": "log_energy",
     "norm": "none"
   },
-  "config_name": "B_window_boxcar",
-  "states_per_phone": 2,
-  "nMixes": 3,
+  "config_name": "BASE",
+  "states_per_phone": 3,
+  "nMixes": 1,
   "N_MFCC": 39,
   "labels": {
     "VC001": "Chủ",
@@ -70,8 +70,45 @@
     "VC051": "U",
     "VC052": "Thổ địa"
   },
-  "validation_acc": 93.46153846153847,
-  "train_acc": 99.42307692307692,
+  "validation_acc": 80.86538461538461,
+  "cv_acc": 80.86538461538461,
+  "cv_fold_acc": [
+    78.07692307692308,
+    83.07692307692308,
+    92.6923076923077,
+    69.61538461538461
+  ],
+  "cv_folds": [
+    [
+      "C",
+      "N",
+      "O",
+      "R",
+      "T"
+    ],
+    [
+      "B",
+      "H",
+      "M",
+      "Q",
+      "S"
+    ],
+    [
+      "A",
+      "D",
+      "E",
+      "G",
+      "L"
+    ],
+    [
+      "F",
+      "I",
+      "J",
+      "K",
+      "P"
+    ]
+  ],
+  "train_acc": 93.65384615384616,
   "train_speakers": [
     "A",
     "B",
@@ -93,13 +130,6 @@
     "R",
     "S",
     "T"
-  ],
-  "validation_speakers": [
-    "A",
-    "D",
-    "H",
-    "M",
-    "N"
   ],
   "smoke": false,
   "seed": 2026,
@@ -1147,5 +1177,5 @@
     "ff880736e926898767193dbee4df211422dc61b16ccd3ff55d81e98dda76c41b",
     "ffdbe1cb50af941b2026133f91939e40fe6ff01ca64d6463395a8c5aefde89a3"
   ],
-  "model_sha256": "c8ec36fb134649c8db9b62f00c8dbd716c89fa7d46de0ac39de2be8a64f78af6"
+  "model_sha256": "7e051ef3bfd1396e1742a0b77b965908228a7def3ea3321ec0eca7f6f9efeae6"
 }

@@ -1,5 +1,8 @@
-"""BT4 — BƯỚC 1, 2: Train, Validation, re-train GMM-HMM.
+"""BT4 — BƯỚC 1, 2: Train, chọn mô hình bằng 4-fold CV theo người nói, re-train GMM-HMM.
 A: Tiền xử lý | B: MFCC39 | C: GMM-HMM | D: Đánh giá và lưu kết quả.
+Theo TLTK: MFCC = tiền nhấn mạnh → cửa sổ Hamming → DFT → Mel → log → DCT k=1..12 + năng lượng E,
++Δ, +ΔΔ = 39 (Slide HMM tr. 8; Hòa 2017 tr. 7). Huấn luyện: khởi tạo → giải mã Viterbi tìm chuỗi
+trạng thái tối ưu → ước tính tham số → tái ước tính Baum–Welch đến hội tụ (Slide HMM tr. 12, 15; Hòa_Hình 3).
 Các hàm VẼ HÌNH được đánh dấu riêng. Không đọc Test khi import.
 Nguồn: Chapter 6; CITA 2021 §3.1; CMU 16–49; CITA 2017 §2.2, 2.3, 4.2, 4.3.
 """
@@ -34,21 +37,21 @@ SR=16000
 class Config:
     frame_ms:int=25
     hop_ms:int=10
-    pre:float=0.
-    window:str='hamming'
+    pre:float=.97          # Slide HMM tr. 8: khối Tiền nhấn mạnh y(n) = x(n) − a·x(n−1)
+    window:str='hamming'   # Chapter 6 tr. 53: Hamming/Hann giảm rò phổ; cố định, không khảo sát
     n_fft:int=512
     n_mels:int=40
     power:int=2
     margin_ms:int=50
     min_speech_ms:int=60
-    energy:str='c0'
+    energy:str='log_energy'   # Slide HMM tr. 8, Hòa tr. 7: 12 cepstrum (k = 1..12) + năng lượng E
     norm:str='none'
 BASE=Config()
 
 
 # ============================================================================
-# 0.1 — DANH SÁCH 18 CẤU HÌNH
-# Khảo sát từng nhóm; MFCC39 giữ nguyên.
+# 0.1 — DANH SÁCH CẤU HÌNH ĐẶC TRƯNG (chỉ chạy khi có --survey)
+# Mỗi cấu hình đổi 1 bước so với BASE; MFCC39 và cửa sổ Hamming giữ nguyên.
 # ============================================================================
 def experiments():
     yield 'BASE',BASE
@@ -56,9 +59,7 @@ def experiments():
         for h in (10,20):
             if (f,h)!=(25,10):
                 yield f'B_frame{f}_hop{h}',replace(BASE,frame_ms=f,hop_ms=h)
-    yield 'B_pre097',replace(BASE,pre=.97)
-    for w in ('hann','boxcar'):
-        yield f'B_window_{w}',replace(BASE,window=w)
+    yield 'B_no_preemphasis',replace(BASE,pre=0.)
     for n in (1024,2048):
         yield f'B_fft{n}',replace(BASE,n_fft=n)
     for n in (26,64):
@@ -66,7 +67,7 @@ def experiments():
     yield 'B_magnitude_CITA',replace(BASE,power=1)
     yield 'A_margin100',replace(BASE,margin_ms=100)
     yield 'A_keep_short',replace(BASE,min_speech_ms=0)
-    yield 'B_energy_CITA2017',replace(BASE,energy='log_energy')
+    yield 'B_energy_c0',replace(BASE,energy='c0')
     yield 'B_zscore',replace(BASE,norm='train_zscore')
 
 
@@ -131,7 +132,6 @@ def load_wav(p):
 
 # ============================================================================
 # A2 — Phân khung
-# Dùng chung cho phân đoạn A và MFCC B.
 # ============================================================================
 def frames(x,n,h):
     if len(x)<n:
@@ -393,6 +393,30 @@ def viterbi(logb,stay,nxt):
 
 
 # ============================================================================
+# C3b — Viterbi kết thúc ở trạng thái cuối
+# Dùng ở bước khởi tạo: gán mỗi khung cho đúng 1 trạng thái, đi qua đủ S trạng thái.
+# ============================================================================
+@njit(cache=True)
+def viterbi_last(logb,stay,nxt):
+    T,S=logb.shape
+    a=np.full((T,S),-np.inf)
+    back=np.zeros((T,S),np.int64)
+    a[0,0]=logb[0,0]
+    for t in range(1,T):
+        a[t,0]=a[t-1,0]+stay[0]+logb[t,0]
+        for j in range(1,S):
+            u=a[t-1,j]+stay[j]
+            v=a[t-1,j-1]+nxt[j-1]
+            back[t,j]=j if u>=v else j-1
+            a[t,j]=max(u,v)+logb[t,j]
+    path=np.zeros(T,np.int64)
+    path[-1]=S-1
+    for t in range(T-1,0,-1):
+        path[t-1]=back[t,path[t]]
+    return a[-1,S-1],path
+
+
+# ============================================================================
 # C4 — Mô hình GMM-HMM
 # Mean, diagonal covariance, weight, transition; dùng chung Train/Test.
 # ============================================================================
@@ -403,6 +427,7 @@ class Model:
         self.weights=np.asarray(weights)
         self.pstay=np.asarray(pstay)
         self.history=[]
+        self.init_history=[]
         self.snapshots=[]
         self.status='initialized'
         self.validate()
@@ -443,8 +468,59 @@ class Model:
 # C5 — Khởi tạo và huấn luyện Baum-Welch EM
 # Flat-start, K-means, E/M-step, điều kiện dừng và snapshot.
 # ============================================================================
-def fit(seqs,S,M,seed=42,max_iter=60,tol=.001,trace=False):
-    # Flat-start: chia mỗi chuỗi theo thời gian, K-means trong từng state.
+def viterbi_init(model,seqs,X,lens,floor,max_iter=20):
+    """C5a' — Bước 'Tìm chuỗi trạng thái tối ưu' (bài toán giải mã) + 'Ước tính tham số' (Slide HMM tr. 15).
+    Lặp: Viterbi gán khung → trạng thái; ước tính lại Gaussian và xác suất chuyển từ phép gán cứng;
+    dừng khi phép gán không đổi."""
+    S,M,D=model.means.shape
+    offs=np.r_[0,np.cumsum(lens)]
+    prev=None
+    scores_hist=[]
+    for it in range(max_iter):
+        b,z=model.emission(X)
+        stay,nxt=model.transition()
+        paths=[]
+        tot=0.
+        for i in range(len(lens)):
+            v,q=viterbi_last(b[offs[i]:offs[i+1]],stay,nxt)
+            tot+=v
+            paths.append(q)
+        scores_hist.append(float(tot))
+        Q=np.concatenate(paths)
+        if prev is not None and np.array_equal(Q,prev):
+            break
+        prev=Q
+        mu=model.means.copy()
+        cv=model.covars.copy()
+        ww=model.weights.copy()
+        for j in range(S):
+            idx=np.flatnonzero(Q==j)
+            if len(idx)<M:
+                continue
+            Xj=X[idx]
+            comp=np.argmax(z[idx,j,:],axis=1) if M>1 else np.zeros(len(idx),int)
+            for m in range(M):
+                sub=Xj[comp==m]
+                if len(sub)<2:
+                    continue
+                mu[j,m]=sub.mean(0)
+                cv[j,m]=np.maximum(sub.var(0),floor)
+            cnt=np.array([max(np.sum(comp==m),1) for m in range(M)],float)
+            ww[j]=cnt/cnt.sum()
+        pp=model.pstay.copy()
+        for j in range(S-1):
+            st=sum(int(np.sum((q[:-1]==j)&(q[1:]==j))) for q in paths)
+            nx=sum(int(np.sum((q[:-1]==j)&(q[1:]==j+1))) for q in paths)
+            if st+nx>0:
+                pp[j]=np.clip(st/(st+nx),1e-3,1-1e-3)
+        model.means,model.covars,model.weights,model.pstay=mu,cv,ww,pp
+        model.validate()
+    model.init_history=scores_hist
+    return model
+
+
+def fit(seqs,S,M,seed=42,max_iter=60,tol=.001,trace=False,init_iter=20):
+    # Khởi tạo mô hình (flat-start): chia đều mỗi chuỗi theo thời gian, K-means trong từng state.
     if min(map(len,seqs))<S:
         raise ValueError(f'Chuỗi ngắn hơn {S} states')
     X=np.concatenate(seqs)
@@ -470,6 +546,10 @@ def fit(seqs,S,M,seed=42,max_iter=60,tol=.001,trace=False):
     p=np.full(S,.5)
     p[-1]=1.
     model=Model(means,cov,w,p)
+    # Tìm chuỗi trạng thái tối ưu bằng Viterbi + ước tính tham số, lặp đến khi phép gán ổn định.
+    if init_iter>0:
+        viterbi_init(model,seqs,X,lens,floor,init_iter)
+    # Tái ước tính mô hình: Baum–Welch (E-step forward/backward, M-step) đến khi hội tụ.
     b,z=model.emission(X)
     a,ll=forward(b,lens,*model.transition())
     model.history=[float(ll)]
@@ -731,7 +811,7 @@ def option_plots(x,c,folder):
     axs[1].set_xlabel('Time in word (s)')
     save(fig,folder/'B01b_preemphasis_options.png')
     fig,axs=plt.subplots(2,1,figsize=(10,6))
-    for w in ('hamming','hann','boxcar'):
+    for w in ('hamming','hann'):                  # Chapter 6 tr. 53: Hamm/Hann
         win=get_window(w,n,fftbins=True)
         axs[0].plot(win,label=w)
         axs[1].plot(sample*win,label=w,alpha=.8)
@@ -888,20 +968,20 @@ def additional_plots(models,lab,items,F,rows,grid,folder):
             mat[int(r['states_per_phone'])-1,int(r['nMixes'])-1]=float(r['validation_acc'])
     fig,ax=plt.subplots(figsize=(5.5,4.6))
     im=ax.imshow(mat,vmin=0,vmax=100,cmap='Blues')
-    fig.colorbar(im,ax=ax,label='Validation (%)')
+    fig.colorbar(im,ax=ax,label='CV 4-fold (%)')
     for i in range(3):
         for j in range(3):
             if np.isfinite(mat[i,j]):
                 ax.text(j,i,f'{mat[i,j]:.2f}%',ha='center',va='center',color='white' if mat[i,j]>65 else 'black')
     ax.set_xticks(range(3),[1,2,3])
     ax.set_yticks(range(3),[1,2,3])
-    ax.set(xlabel='Gaussian mixtures per state',ylabel='States / estimated phoneme',title='HMM model selection')
+    ax.set(xlabel='Gaussian mixtures per state',ylabel='States / estimated phoneme',title='HMM model selection — 4-fold CV by speaker')
     save(fig,folder/'C06b_hmm_heatmap.png')
     speakers=sorted({r['speaker'] for r in rows})
     scores=[100*np.mean([int(r['correct']) for r in rows if r['speaker']==s]) for s in speakers]
     fig,ax=plt.subplots(figsize=(7,4))
     ax.bar(speakers,scores)
-    ax.set(ylim=(0,108),ylabel='Validation accuracy (%)',xlabel='Held-out speaker')
+    ax.set(ylim=(0,108),ylabel='CV accuracy (%)',xlabel='Speaker (out-of-fold)')
     for i,v in enumerate(scores):
         ax.text(i,v+1,f'{v:.1f}%',ha='center')
     save(fig,folder/'C07_validation_by_speaker.png')
@@ -945,7 +1025,8 @@ def main():
     p.add_argument('--train',type=Path,default=DATA/'train')
     p.add_argument('--labels',type=Path,default=DATA/'TextLabels.txt')
     p.add_argument('--out',type=Path)
-    p.add_argument('--grid-only',action='store_true',help='Không khảo sát đặc trưng, chỉ 9 cấu hình HMM')
+    p.add_argument('--survey',action='store_true',help='Khảo sát thêm các cấu hình đặc trưng bằng CV (mặc định: chỉ dùng BASE theo TLTK)')
+    p.add_argument('--grid-only',action='store_true',help='(giữ để tương thích) mặc định đã chỉ chạy lưới HMM')
     p.add_argument('--smoke',action='store_true',help='Chạy kiểm tra 1 cấu hình, 3 EM, không dùng làm kết quả chính thức')
     a=p.parse_args()
     out=a.out or (ROOT/'results_smoke' if a.smoke else OUT)
@@ -956,32 +1037,52 @@ def main():
     lab=load_labels(a.labels)
     items=list_files(a.train,lab,True)
     waves={p:load_wav(p) for p,_,_ in items}
-    # D5a — BƯỚC 2d: Validation theo người, không tách ngẫu nhiên file WAV.
-    val_sp=sorted(np.random.default_rng(SEED).choice(sorted({s for _,s,_ in items}),5,replace=False).tolist())
-    tr=[i for i in items if i[1] not in val_sp]
-    va=[i for i in items if i[1] in val_sp]
-    js(out/'split.json',dict(train=sorted({s for _,s,_ in tr}),validation=val_sp,seed=SEED))
+    # D5a — BƯỚC 2d: 4-fold CV THEO NGƯỜI NÓI (5 người/fold). Mỗi người đúng 1 lần nằm ở fold kiểm tra,
+    # nên điểm CV không bị thổi phồng do chọn đi chọn lại trên cùng một nhóm người.
+    speakers=sorted({s for _,s,_ in items})
+    perm=[str(x) for x in np.random.default_rng(SEED).permutation(speakers)]
+    folds=[sorted(perm[i::4]) for i in range(4)]
+    js(out/'split.json',dict(cv='4-fold theo người nói',folds=folds,seed=SEED))
     write_csv(out/'vocab_nstates.csv',[dict(code=k,word=v,phonemes=count_phonemes(v),**{f's{s}':max(3,s*count_phonemes(v)) for s in (1,2,3)}) for k,v in lab.items()])
     max_iter=3 if a.smoke else 60
-    print(f'Train {len(tr)}, Validation {len(va)}: {val_sp}; Test không đọc',flush=True)
-    # D5b — BƯỚC 1, 2a/b: khảo sát đặc trưng với HMM tham chiếu s=2,m=1.
-    candidates=[('BASE',BASE)] if a.grid_only or a.smoke else list(experiments())
+    print(f'4-fold CV theo người nói: {folds}; Test không đọc',flush=True)
+
+    def cv_eval(raw,c,s,m,stage,name):
+        """Train trên 15 người, đánh giá 5 người còn lại, lặp 4 fold. Trả về acc từng fold + dự đoán out-of-fold."""
+        accs,oof,dg_all=[],[],[]
+        for k,f in enumerate(folds,1):
+            tr=[i for i in items if i[1] not in f]
+            va=[i for i in items if i[1] in f]
+            F,_,_=normalize(raw,tr,c)                 # chuẩn hoá (nếu có) chỉ fit trên fold train
+            models,dg=train_all(tr,F,lab,s,m,max_iter)
+            rows,_=evaluate(models,va,F,lab)
+            for r in rows:
+                r['fold']=k
+            accs.append(acc(rows))
+            oof.extend(rows)
+            dg_all.extend(dict(stage=stage,config=name,fold=k,**r) for r in dg)
+        return accs,oof,dg_all
+
+    # D5b — (tuỳ chọn --survey) khảo sát đặc trưng bằng CV với HMM tham chiếu s=2, m=1.
+    candidates=list(experiments()) if a.survey and not a.smoke else [('BASE',BASE)]
     survey=[]
     best=None
     all_diag=[]
     for name,c in candidates:
         t=time.time()
+        if len(candidates)==1:                       # không khảo sát: dùng thẳng BASE theo TLTK
+            best=(0.,name,c)
+            break
         try:
             raw,_=config_features(items,waves,c)
-            F,mu,sd=normalize(raw,tr,c)
-            models,dg=train_all(tr,F,lab,2,1,max_iter)
-            rows,_=evaluate(models,va,F,lab)
-            v=acc(rows)
-            survey.append(dict(config=name,status='ok',validation_acc=v,seconds=round(time.time()-t,2),**asdict(c)))
-            all_diag.extend(dict(stage='feature',config=name,**r) for r in dg)
+            accs,_,dg=cv_eval(raw,c,2,1,'feature',name)
+            v=float(np.mean(accs))
+            survey.append(dict(config=name,status='ok',cv_acc=round(v,2),cv_std=round(float(np.std(accs)),2),
+                               **{f'fold{k}':round(x,2) for k,x in enumerate(accs,1)},seconds=round(time.time()-t,2),**asdict(c)))
+            all_diag.extend(dg)
             if best is None or v>best[0]:
                 best=(v,name,c)
-            print(f'FEATURE {name}: Val={v:.2f}%',flush=True)
+            print(f'FEATURE {name}: CV={v:.2f}% {[round(x,1) for x in accs]}',flush=True)
         except ValueError as e:
             survey.append(dict(config=name,status='failed',error=str(e),**asdict(c)))
             print(f'FEATURE FAILED {name}: {e}',flush=True)
@@ -992,20 +1093,21 @@ def main():
     _,name,c=best
     raw,meta=config_features(items,waves,c)
     write_csv(out/'segmentation_frames.csv',meta)
-    F,mu,sd=normalize(raw,tr,c)
-    # D5c — BƯỚC 2c/d: khảo sát bắt buộc nStates và nMixes; giữ MFCC39.
+
+    # D5c — BƯỚC 2c/d: lưới bắt buộc nStates (s trạng thái/âm vị) × nMixes, chọn bằng 4-fold CV.
     grid=[]
     winner=None
     for s,m in ([(2,1)] if a.smoke else [(s,m) for s in (1,2,3) for m in (1,2,3)]):
         try:
-            models,dg=train_all(tr,F,lab,s,m,max_iter)
-            rows,_=evaluate(models,va,F,lab)
-            v=acc(rows)
-            grid.append(dict(N_MFCC=39,states_per_phone=s,nMixes=m,status='ok',validation_acc=v,parameter_count=parameter_count(lab,s,m)))
-            all_diag.extend(dict(stage='grid',config=f's{s}_m{m}',**r) for r in dg)
+            accs,oof,dg=cv_eval(raw,c,s,m,'grid',f's{s}_m{m}')
+            v=float(np.mean(accs))
+            grid.append(dict(N_MFCC=39,states_per_phone=s,nMixes=m,status='ok',validation_acc=round(v,2),
+                             cv_std=round(float(np.std(accs)),2),**{f'fold{k}':round(x,2) for k,x in enumerate(accs,1)},
+                             parameter_count=parameter_count(lab,s,m)))
+            all_diag.extend(dg)
             if winner is None or (v,-parameter_count(lab,s,m),-s,-m)>(winner[0],-parameter_count(lab,winner[1],winner[2]),-winner[1],-winner[2]):
-                winner=(v,s,m,rows)
-            print(f'GRID s={s},m={m}: {v:.2f}%',flush=True)
+                winner=(v,s,m,oof,accs)
+            print(f'GRID s={s},m={m}: CV={v:.2f}% {[round(x,1) for x in accs]}',flush=True)
         except ValueError as e:
             grid.append(dict(N_MFCC=39,states_per_phone=s,nMixes=m,status='failed',error=str(e)))
             print(f'GRID FAILED: {e}',flush=True)
@@ -1013,9 +1115,9 @@ def main():
         write_csv(out/'training_diagnostics.csv',all_diag)
     if winner is None:
         raise RuntimeError('Không có HMM hợp lệ')
-    v,s,m,rows=winner
-    write_csv(out/'predictions_validation.csv',rows)
-    cm=confusion(rows,lab,out/'figures','validation')
+    v,s,m,rows,fold_accs=winner
+    write_csv(out/'predictions_cv.csv',rows)
+    cm=confusion(rows,lab,out/'figures','cv')
     # D5d — BƯỚC 2e: re-train trên toàn bộ 1040 WAV, fit lại normalization.
     F,mu,sd=normalize(raw,items,c)
     models,dg=train_all(items,F,lab,s,m,max_iter,trace=True)
@@ -1023,11 +1125,11 @@ def main():
     write_csv(out/'training_diagnostics.csv',all_diag)
     trainrows,_=evaluate(models,items,F,lab)
     write_csv(out/'predictions_train.csv',trainrows)
-    manifest=dict(config=asdict(c),config_name=name,states_per_phone=s,nMixes=m,N_MFCC=39,labels=lab,validation_acc=v,train_acc=acc(trainrows),train_speakers=sorted({i[1] for i in items}),validation_speakers=val_sp,smoke=a.smoke,seed=SEED,iterations=max_iter,code_version=1)
+    manifest=dict(config=asdict(c),config_name=name,states_per_phone=s,nMixes=m,N_MFCC=39,labels=lab,validation_acc=v,cv_acc=v,cv_fold_acc=fold_accs,cv_folds=folds,train_acc=acc(trainrows),train_speakers=sorted({i[1] for i in items}),smoke=a.smoke,seed=SEED,iterations=max_iter,code_version=1)
     manifest['train_audio_sha256']=sorted({hashlib.sha256(p.read_bytes()).hexdigest() for p,_,_ in items})
     manifest['code_version']=2
     save_models(out,models,mu,sd,manifest)
-    print('Saved 52 models; selected',name,'s=',s,'mixes=',m,'Validation=',v,'Train=',acc(trainrows),flush=True)
+    print('Saved 52 models; selected',name,'s=',s,'mixes=',m,'CV=',round(v,2),'Train=',round(acc(trainrows),2),flush=True)
     # VẼ HÌNH A/B/C/D — Hình từ dữ liệu thật sau khi đã lưu model/kết quả.
     folder=out/'figures'/'presentation'
     sample=next(p for p,sp,k in items if sp=='A' and k=='VC035')
@@ -1039,12 +1141,15 @@ def main():
     for group,rs in [('feature',survey),('hmm',grid)]:
         good=[r for r in rs if r['status']=='ok']
         fig,ax=plt.subplots(figsize=(10,5))
+        if not good:
+            plt.close(fig)
+            continue
         names=[r['config'] if group=='feature' else f"s{r['states_per_phone']}/m{r['nMixes']}" for r in good]
-        ax.bar(names,[r['validation_acc'] for r in good])
+        ax.bar(names,[r['cv_acc'] if group=='feature' else r['validation_acc'] for r in good])
         ax.tick_params(axis='x',rotation=65)
-        ax.set(ylabel='Validation accuracy (%)',ylim=(0,100))
+        ax.set(ylabel='CV 4-fold accuracy (%)',ylim=(0,100))
         save(fig,folder/f'C06_{group}_comparison.png')
-    (out/'summary.txt').write_text(f'Validation={v:.2f}%\nTrain={acc(trainrows):.2f}%\nConfig={name}, s={s}, m={m}\nSmoke={a.smoke}\nOfficial test not supplied\n',encoding='utf8')
+    (out/'summary.txt').write_text(f'CV 4-fold theo người nói = {v:.2f}% (folds {[round(x,2) for x in fold_accs]})\nTrain (sau re-train) = {acc(trainrows):.2f}%\nConfig={name}, s={s}, m={m}\nSmoke={a.smoke}\nTest chính thức: chạy chaytest.py tại buổi thi\n',encoding='utf8')
 
 
 if __name__ == "__main__":
